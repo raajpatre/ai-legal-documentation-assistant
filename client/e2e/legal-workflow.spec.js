@@ -81,8 +81,10 @@ test('admin clone, validation failure/fix, expert approval and publication throu
 });
 
 test('local deterministic generation load smoke with bounded parallel clients',async({page})=>{
- await login(page);const samples=[];let next=0;const count=12,concurrency=4;
- await Promise.all(Array.from({length:concurrency},async()=>{while(next<count){next++;const id=await preparedDraft(page);const started=Date.now();const result=await api(page,'POST',`/drafts/${id}/generate`,{});samples.push(Date.now()-started);expect(result.contentHash).toMatch(/^[a-f0-9]{64}$/);}}));samples.sort((a,b)=>a-b);await mkdir('../evaluation-results',{recursive:true});await writeFile('../evaluation-results/local-deterministic-load_2026-11-18.json',JSON.stringify({scope:'synthetic local smoke, not production capacity',count,concurrency,failures:0,p50Ms:samples[Math.floor(count*.5)],p95Ms:samples[Math.floor(count*.95)],createdAt:new Date().toISOString()},null,2)+'\n');
+ await login(page);const samples=[],drafts=[];let next=0;const count=12,concurrency=4;
+ // Prepare answers before the measured load; this smoke exercises generation.
+ for(let i=0;i<count;i++)drafts.push(await preparedDraft(page));
+ await Promise.all(Array.from({length:concurrency},async()=>{while(next<count){const id=drafts[next++];const started=Date.now();const result=await api(page,'POST',`/drafts/${id}/generate`,{});samples.push(Date.now()-started);expect(result.contentHash).toMatch(/^[a-f0-9]{64}$/);}}));samples.sort((a,b)=>a-b);await mkdir('../evaluation-results',{recursive:true});await writeFile('../evaluation-results/local-deterministic-load_2026-11-18.json',JSON.stringify({scope:'synthetic local smoke, not production capacity',count,concurrency,failures:0,p50Ms:samples[Math.floor(count*.5)],p95Ms:samples[Math.floor(count*.95)],createdAt:new Date().toISOString()},null,2)+'\n');
 });
 
 test('password recovery uses a captured delivery link and consumes it once',async({page})=>{

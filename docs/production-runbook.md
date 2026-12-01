@@ -1,6 +1,8 @@
 # Controlled production rollout
 
-The repository is a release candidate. It has not been deployed to a public host.
+For the Render/Neon hosting setup, see [hosting.md](hosting.md). The repository
+remains a release candidate; hosting the app does not certify a controlled
+production release.
 AI models have not passed the engineering/specialist evaluation gates. Human review
 supervision/privacy policies are pending owner/legal approval. Keep AI and real-user
 student review disabled until their evidence is approved. Deterministic document

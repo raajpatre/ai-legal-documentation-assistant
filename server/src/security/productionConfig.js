@@ -1,4 +1,9 @@
 import{recoveryConfig}from'../mail/config.js';
+export function applyPlatformDefaults(env=process.env){
+ if(env.RENDER!=='true')return;
+ if(!env.CLIENT_URL)env.CLIENT_URL=env.RENDER_EXTERNAL_URL;
+ if(!env.RELEASE_COMMIT)env.RELEASE_COMMIT=env.RENDER_GIT_COMMIT;
+}
 export function validateProductionConfig(env=process.env){
  if(env.NODE_ENV!=='production')return;
  if(!env.JWT_SECRET||env.JWT_SECRET.length<32||/replace|your_|change|example|default|dev_jwt|production_secret/i.test(env.JWT_SECRET))throw new Error('Production requires a unique JWT_SECRET of at least 32 characters.');

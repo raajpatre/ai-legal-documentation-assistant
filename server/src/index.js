@@ -19,13 +19,14 @@ import { createSettingsRouter } from './routes/settingsRoutes.js';
 
 import { createStudioRouter, createLegalReviewRouter } from "./routes/studioRoutes.js";
 
-import {validateProductionConfig} from './security/productionConfig.js';
+import {applyPlatformDefaults,validateProductionConfig} from './security/productionConfig.js';
 import {requestSecurity,corsOrigin} from './security/requestSecurity.js';
 import {observeHttp} from './observability/http.js';
 import {log} from './observability/logger.js';
 import {metricsSnapshot} from './observability/metrics.js';
 import {requireAuth} from './middlewares/authMiddleware.js';
 import {requireRole} from './middlewares/roleMiddleware.js';
+applyPlatformDefaults();
 validateProductionConfig();
 export const app = express();
 app.disable('x-powered-by');

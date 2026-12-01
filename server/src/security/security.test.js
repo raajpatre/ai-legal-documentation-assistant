@@ -1,6 +1,13 @@
 import test from'node:test';import assert from'node:assert/strict';import express from'express';import cookieParser from'cookie-parser';import request from'supertest';
-import{requestSecurity,productionReviewGate,corsOrigin}from'./requestSecurity.js';import{validateProductionConfig}from'./productionConfig.js';import{createAuthMiddleware,signToken,setAuthCookie,tokenResponse}from'../middlewares/authMiddleware.js';
+import{requestSecurity,productionReviewGate,corsOrigin}from'./requestSecurity.js';import{applyPlatformDefaults,validateProductionConfig}from'./productionConfig.js';import{createAuthMiddleware,signToken,setAuthCookie,tokenResponse}from'../middlewares/authMiddleware.js';
 const env={NODE_ENV:'production',CLIENT_URL:'https://legal.example',JWT_SECRET:'a-unique-long-random-test-key-123456789',DATABASE_URL:'postgresql://test',API_BEARER_AUTH_ENABLED:'true'};
+test('Render supplies the canonical origin while explicit configuration takes precedence',()=>{
+ const hosted={...env,CLIENT_URL:undefined,RENDER:'true',RENDER_EXTERNAL_URL:'https://saraldocs.onrender.com',RENDER_GIT_COMMIT:'a'.repeat(40)};
+ applyPlatformDefaults(hosted);assert.equal(hosted.CLIENT_URL,hosted.RENDER_EXTERNAL_URL);assert.equal(hosted.RELEASE_COMMIT,hosted.RENDER_GIT_COMMIT);assert.doesNotThrow(()=>validateProductionConfig(hosted));
+ hosted.CLIENT_URL='https://custom.example';applyPlatformDefaults(hosted);assert.equal(hosted.CLIENT_URL,'https://custom.example');
+ const local={RENDER_EXTERNAL_URL:hosted.RENDER_EXTERNAL_URL};applyPlatformDefaults(local);assert.equal(local.CLIENT_URL,undefined);
+ const insecure={...env,CLIENT_URL:undefined,RENDER:'true',RENDER_EXTERNAL_URL:'http://insecure.example'};applyPlatformDefaults(insecure);assert.throws(()=>validateProductionConfig(insecure));
+});
 test('production config rejects insecure secrets/origins and uncontrolled proxy trust',()=>{assert.doesNotThrow(()=>validateProductionConfig(env));for(const patch of [{JWT_SECRET:'short'},{CLIENT_URL:'http://legal.example'},{CLIENT_URL:'https://legal.example/path'},{TRUST_PROXY_HOPS:'true'},{AI_PROVIDER:'gemini'}])assert.throws(()=>validateProductionConfig({...env,...patch}));});
 test('global CSRF checks exact origin, missing sources, cross-site requests and cookie/bearer precedence',async()=>{
  const app=express();app.use(cookieParser(),requestSecurity(env));app.post('/write',(_req,res)=>res.json({ok:true}));

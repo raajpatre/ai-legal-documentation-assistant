@@ -16,8 +16,6 @@ const StudioClauses = studioPage('Clauses');
 const StudioClause = studioPage('ClauseEditor');
 const StudioQueue = studioPage('LegalQueue');
 
-const ProductionWorkspace=lazy(()=>import('../pages/ProductionWorkspace'));
-const ProductionDashboardRedirect=lazy(()=>import('../pages/ProductionWorkspace').then(m=>({default:m.ProductionDashboardRedirect})));
 const Home = lazy(() => import('../pages/Home'));
 const Auth = lazy(() => import('../pages/Auth'));
 const Drafts = lazy(() => import('../pages/Drafts'));
@@ -57,7 +55,6 @@ function DashboardRedirect() {
   const role = user?.role?.toLowerCase();
   if (role === 'admin') return <Navigate to="/dashboard/admin" replace />;
   if (role === 'expert') return <Navigate to="/dashboard/expert" replace />;
-  if(import.meta.env.PROD)return <Navigate to="/workspace" replace/>;
   return <Navigate to="/dashboard/client" replace />;
 }
 
@@ -70,7 +67,7 @@ function RoleDashboardEntry() {
   const requestedRole = role === 'student' ? 'EXPERT' : role?.toUpperCase();
   if (!user.roles?.includes(requestedRole)) return <Navigate to="/dashboard" replace />;
   if (role === 'student') return <Navigate replace to={location.pathname.replace('/dashboard/student','/dashboard/expert')+location.search+location.hash} />;
-  return import.meta.env.PROD && role !== 'admin' && role !== 'expert' ? <ProductionDashboardRedirect /> : <RoleDashboardLayout />;
+  return <RoleDashboardLayout />;
 }
 
 export default function AppRoutes() {
@@ -109,7 +106,7 @@ export default function AppRoutes() {
             <Route element={<DashboardLayout />}>
               <Route path="dashboard" element={<DashboardRedirect />} />
               <Route path="assistant" element={<Navigate to="/documents" replace />} />
-              <Route path="workspace" element={<ProductionWorkspace/>}/>
+              <Route path="workspace" element={<DashboardRedirect />}/>
               <Route path="documents" element={<Drafts />} />
               <Route path="documents/new" element={<NewDraft />} />
               <Route path="documents/:id" element={<DocumentWorkflowRedirect />} />

@@ -5,7 +5,9 @@ import { PrismaPg } from "@prisma/adapter-pg";
 import { PrismaClient } from "@prisma/client";
 
 const connectionString = process.env.DATABASE_URL || "postgresql://postgres:postgres@localhost:5432/saraldocs";
-const pool = new pg.Pool({ connectionString });
+// Prisma's pg adapter serializes DateTime values as UTC without an offset.
+// Keep every connection in UTC, including database-generated cleanup timestamps.
+const pool = new pg.Pool({ connectionString, options: '-c timezone=UTC' });
 const schema = new URL(connectionString).searchParams.get("schema") || "public";
 const adapter = new PrismaPg(pool, { schema });
 

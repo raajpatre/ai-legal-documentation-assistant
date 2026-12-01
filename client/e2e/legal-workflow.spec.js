@@ -2,9 +2,59 @@ import{test,expect}from'@playwright/test';
 import{writeFile,mkdir}from'node:fs/promises';
 const origin='http://127.0.0.1:4181';
 async function login(page,email='aarav.mehta@example.in',password='password123'){await page.goto('/login');await page.locator('#login-email').fill(email);await page.locator('#login-password').fill(password);await page.locator('form').getByRole('button',{name:'Sign in',exact:true}).click();await expect(page).toHaveURL(/workspace|dashboard/);}
+
+test('production clients keep the full dashboard through login and workspace bookmarks',async({page})=>{
+ const errors=[];page.on('pageerror',error=>errors.push(error.message));
+ await login(page);
+ for(const path of ['/dashboard/client','/dashboard','/workspace']){
+  await page.goto(path);
+  await expect(page).toHaveURL(/\/dashboard\/client$/);
+  await expect(page.getByRole('region',{name:'Document and review summary'})).toBeVisible();
+  await expect(page.getByRole('heading',{name:'Your documents',exact:true})).toBeVisible();
+  await expect(page.getByRole('button',{name:'AI drafting assistant',exact:true})).toBeVisible();
+  await expect(page.getByRole('heading',{name:'Your workspace',exact:true})).toHaveCount(0);
+ }
+ await page.goto('/dashboard/expert');
+ await expect(page).toHaveURL(/\/dashboard\/client$/);
+ await expect(page.getByRole('region',{name:'Document and review summary'})).toBeVisible();
+ expect(errors).toEqual([]);
+});
 async function api(page,method,path,data){const response=await page.request.fetch(`/api${path}`,{method,data,headers:{Origin:origin}});expect(response.ok(),await response.text()).toBeTruthy();return response.status()===204?null:response.json();}
 async function confirmSharing(page){const dialog=page.getByRole('dialog',{name:'Before you share',exact:true});await expect(dialog).toBeVisible();for(const box of await dialog.getByRole('checkbox').all())await box.check();await dialog.getByRole('button',{name:/^(Send to expert|Download agreement|Invite replacement)$/}).click();}
 async function preparedDraft(page){const d=await api(page,'POST','/drafts',{templateId:1});const detail=await api(page,'GET',`/drafts/${d.id}`);const vals={effective_date:'2026-11-18',client_name:'Synthetic Client',freelancer_name:'Synthetic Freelancer',fee_amount:'80000',payment_days:'30',notice_days:'14',scope_description:'Synthetic project',deliverables:'Synthetic output',governing_law:'Maharashtra',arbitration_city:'Pune'};await api(page,'PUT',`/drafts/${d.id}/values`,{values:detail.template.fields.filter(f=>Object.hasOwn(vals,f.fieldKey)).map(f=>({fieldId:f.id,value:vals[f.fieldKey]}))});return d.id;}
+
+test('saved review clauses disclose wording on demand and preserve clause links',async({page})=>{
+ const errors=[];page.on('pageerror',error=>errors.push(error.message));
+ await login(page);const draft=await preparedDraft(page);await api(page,'POST',`/drafts/${draft}/generate`,{});
+ const expert=(await api(page,'GET','/experts')).find(item=>item.name==='Synthetic Expert');
+ const request=await api(page,'POST','/review-requests',{draftId:draft,versionNo:1,reviewerId:expert.reviewerId,description:'Review the saved project scope.'});
+ try{
+ const saved=await api(page,'GET',`/drafts/${draft}/documents/1`),clauses=saved.contentJson.clauses;
+ await page.goto(`/reviews/${request.id}`);
+ await expect(page.getByText('No expert comments on clauses yet',{exact:true})).toBeVisible();
+ await page.getByRole('button',{name:'Saved agreement',exact:true}).click();
+ const list=page.getByRole('region',{name:'Agreement clauses'}),rows=list.locator('[data-review-clause]');
+ await expect(rows).toHaveCount(clauses.length);await expect(list.locator('button[aria-expanded="true"]')).toHaveCount(0);
+ await expect(page.getByText(saved.contentHash,{exact:true})).toBeHidden();
+ await page.getByText('About this review',{exact:true}).click();await expect(page.getByText(saved.contentHash,{exact:true})).toBeVisible();
+ await page.getByText('About this review',{exact:true}).click();
+ await rows.first().getByRole('button').click();await expect(page.getByText(clauses[0].legalText,{exact:true})).toBeVisible();
+ await list.getByRole('button',{name:'Expand all',exact:true}).click();await expect(list.locator('button[aria-expanded="true"]')).toHaveCount(clauses.length);
+ await list.getByRole('button',{name:'Collapse all',exact:true}).click();await expect(list.locator('button[aria-expanded="true"]')).toHaveCount(0);
+ await page.goto(`/reviews/${request.id}#clause-${clauses.at(-1).id}`);await expect(page.locator(`#clause-${clauses.at(-1).id} > h3 > button`)).toHaveAttribute('aria-expanded','true');await expect(page.getByText(clauses.at(-1).legalText,{exact:true})).toBeVisible();
+ await page.goto(`/reviews/${request.id}`);
+ for(const [theme,width] of [['dark',1440],['light',1440],['dark',390]]){
+  await page.emulateMedia({colorScheme:theme});await page.setViewportSize({width,height:1000});
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+  await page.screenshot({path:`/private/tmp/saraldocs-review-clean-${theme}-${width}.png`,fullPage:true});
+ }
+ expect((await api(page,'GET',`/drafts/${draft}/documents/1`)).contentHash).toBe(saved.contentHash);
+ expect(errors).toEqual([]);
+ }finally{
+  const {current}=await api(page,'GET',`/drafts/${draft}/collaboration`);
+  await api(page,'POST',`/collaborations/${current.id}/actions`,{action:'close',expectedRevision:current.revision,confirm:true});
+ }
+});
 test('signup, manual answers, explicit AI confirmation, generation and immutable download',async({page})=>{
  const errors=[];page.on('pageerror',e=>errors.push(e.message));await page.goto('/auth?tab=signup');
  const email=`e2e-${Date.now()}@synthetic.invalid`;await page.locator('#signup-name').fill('Synthetic Account');await page.locator('#signup-email').fill(email);await page.locator('#signup-password').fill('Synthetic-password-123');await page.locator('form').getByRole('button',{name:'Create account',exact:true}).click();await expect(page).toHaveURL(/workspace|dashboard/);await page.goto('/documents/new');await page.getByRole('button',{name:'Use this template',exact:true}).first().click();await expect(page).toHaveURL(/documents\/.*\/questions/);const id=page.url().split('/')[4];
@@ -550,7 +600,7 @@ test('sharing checklist gates each download and expert submission, resets on can
 
 });
 
-test('dashboard and document workflows keep the same role sidebar, header and collapse state', async ({page,browser}) => {
+test('dashboard and document workflows share hover navigation with keyboard and mobile access', async ({page,browser}) => {
   page.setDefaultTimeout(10000);
   async function menu(tab) {
     const nav=tab.getByRole('navigation',{name:/dashboard navigation$/});await expect(nav).toBeVisible();
@@ -567,11 +617,18 @@ test('dashboard and document workflows keep the same role sidebar, header and co
   await expect(page.getByRole('navigation',{name:'Client dashboard navigation'}).getByRole('link',{name:'Reviews',exact:true})).toHaveAttribute('aria-current','page');
   await page.goto(`/drafts/${id}/documents`);
   await expect(page.getByRole('navigation',{name:'Client dashboard navigation'}).getByRole('link',{name:'My Documents',exact:true})).toHaveAttribute('aria-current','page');
-  await page.getByRole('button',{name:'Collapse sidebar',exact:true}).click();
+  const sidebar=page.getByRole('complementary');
+  await page.mouse.move(700,100);await expect(sidebar).toHaveCSS('width','76px');
+  await expect(page.getByRole('button',{name:/^(Expand|Collapse) sidebar$/})).toHaveCount(0);
+  const contentX=await page.locator('main').evaluate(element=>element.getBoundingClientRect().x);
+  await sidebar.hover();await expect(sidebar).toHaveCSS('width','258px');
+  expect(await page.locator('main').evaluate(element=>element.getBoundingClientRect().x)).toBe(contentX);
   await page.getByRole('link',{name:'Reviews',exact:true}).click();
-  await expect(page.getByRole('button',{name:'Expand sidebar',exact:true})).toBeVisible();
-  await page.goto(`/reviews`);await expect(page.getByRole('button',{name:'Expand sidebar',exact:true})).toBeVisible();
-  await page.getByRole('button',{name:'Expand sidebar',exact:true}).click();
+  await page.mouse.move(700,100);await expect(sidebar).toHaveCSS('width','76px');
+  await page.goto('/reviews');await expect(sidebar).toHaveCSS('width','76px');
+  await page.keyboard.press('Tab');await sidebar.getByRole('link',{name:'Reviews',exact:true}).focus();
+  await expect(sidebar).toHaveCSS('width','258px');
+  await page.getByRole('button',{name:'Open profile menu',exact:true}).focus();await expect(sidebar).toHaveCSS('width','76px');
   await expect(page.getByRole('navigation',{name:'Client dashboard navigation'}).getByRole('link',{name:'Reviews',exact:true})).toHaveAttribute('aria-current','page');
   await page.setViewportSize({width:390,height:844});
   await page.getByRole('button',{name:'Open dashboard navigation',exact:true}).click();

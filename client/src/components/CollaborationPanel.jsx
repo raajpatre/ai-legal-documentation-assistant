@@ -1,5 +1,7 @@
-import {useCallback,useEffect,useRef,useState} from 'react';
+import Avatar from './Avatar';
+import {useCallback,useEffect,useId,useRef,useState} from 'react';
 import {Link} from 'react-router-dom';
+import {LogOut,MessageSquareText,Pause,Play,Unplug,UserRoundPen} from 'lucide-react';
 import {call,api} from '../api/client';
 import useAsyncData from '../hooks/useAsyncData';
 import Button from './Button';
@@ -7,6 +9,15 @@ import {useShareChecklist} from './ShareChecklist';
 const live=['PENDING','ACTIVE','PAUSED'];
 const endText={CLIENT_CHANGED:'The client changed expert.',CLIENT_CLOSED:'The client closed this connection.',EXPERT_LEFT:'The expert could not continue.',DECLINED:'The expert declined the invitation.',EXPERT_UNAVAILABLE:'The expert is no longer verified or available to review.',ACCOUNT_DELETED:'A participant’s account was removed.'};
 const statusText={PENDING:'Waiting for expert acceptance',ACTIVE:'Connected',PAUSED:'Collaboration paused',NEEDS_REPLACEMENT:'Choose a replacement expert',CLOSED:'Connection closed'};
+function ConnectionIconAction({label,icon:Icon,to,onClick,disabled=false,danger=false}){
+ const tooltipId=useId(),Element=to?Link:'button';
+ return <span className="group inline-flex">
+  <Element {...(to?{to}:{type:'button',onClick,disabled})} aria-label={label} aria-describedby={tooltipId} className={`inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border transition-colors focus-visible:outline-2 focus-visible:outline-offset-3 focus-visible:outline-[#779779] disabled:pointer-events-none disabled:opacity-45 ${danger?'border-[#e8d9d2] bg-[#faf4f1] text-[#9b6453] hover:border-[#cfac9e] hover:bg-[#f4e5de] dark:border-[#514038] dark:bg-[#302720] dark:text-[#cfab99] dark:hover:border-[#886150] dark:hover:bg-[#3c2d25]':'border-[#dce4d7] bg-[#f7f9f3] text-[#5d7854] hover:border-[#b9cbb1] hover:bg-[#eaf1e4] dark:border-[#3b4b34] dark:bg-[#263222] dark:text-[#bacdaf] dark:hover:border-[#647b55] dark:hover:bg-[#32402a]'}`}>
+   <Icon size={19} strokeWidth={1.8} aria-hidden="true" />
+  </Element>
+  <span id={tooltipId} role="tooltip" className="pointer-events-none invisible absolute inset-x-0 top-full z-30 mt-2 rounded-lg bg-[#2d3e2a] px-3 py-2 text-center text-xs font-medium leading-4 text-[#f4f7ee] opacity-0 shadow-lg transition-opacity group-hover:visible group-hover:opacity-100 group-focus-within:visible group-focus-within:opacity-100 dark:bg-[#d9e6ce] dark:text-[#25301e]">{label}</span>
+ </span>;
+}
 export default function CollaborationPanel({draftId,onUpdated,compact=false}){
  const load=useCallback(()=>call(`/drafts/${draftId}/collaboration`),[draftId]),{data,loading,error,reload}=useAsyncData(load);
  const [action,setAction]=useState(null),[busy,setBusy]=useState(false),[failure,setFailure]=useState('');
@@ -20,10 +31,10 @@ export default function CollaborationPanel({draftId,onUpdated,compact=false}){
  if(!c)return <section id="expert-collaboration" className="surface-card my-5 p-5"><h2 className="font-semibold">Your document expert</h2><p className="mt-2 text-sm opacity-70">Choose an expert when you request your first review. After acceptance, use one document chat for questions and send later versions to the same expert.</p></section>;
  const canReplace=c.isOwner&&!live.includes(c.status);
  return <section id="expert-collaboration" aria-label="Document expert connection" className={`surface-card scroll-mt-24 ${compact?'p-4':'my-5 p-5'}`}>
- {checklistDialog}<div className="flex flex-wrap items-center justify-between gap-3"><div><p className="text-[10px] uppercase tracking-wide opacity-60">Document expert · {statusText[c.status]}</p><h2 className="mt-1 font-semibold">{c.expertName}</h2></div><div className="flex flex-wrap gap-2">{c.chatId&&!compact&&<Button as={Link} to={`/consultations?chat=${c.chatId}`} variant="outline" size="sm">{c.canChat?'Open document chat':'View connection'}</Button>}{c.canManage&&live.includes(c.status)&&<>
+ {checklistDialog}<div className="flex flex-wrap items-center justify-between gap-3"><div className="flex items-center gap-3"><Avatar name={c.expertName} src={c.expertProfilePhotoUrl} className="h-10 w-10 text-xs"/><div><p className="text-[10px] uppercase tracking-wide opacity-60">Document expert · {statusText[c.status]}</p><h2 className="mt-1 font-semibold">{c.expertName}</h2></div></div><div className="relative flex flex-wrap gap-2" role="group" aria-label="Expert connection actions">{c.chatId&&!compact&&<ConnectionIconAction to={`/consultations?chat=${c.chatId}`} label={c.canChat?'Open document chat':'View connection'} icon={MessageSquareText}/>}{c.canManage&&live.includes(c.status)&&<>
  {!c.isOwner&&c.status==='PENDING'&&<><Button size="sm" disabled={busy} onClick={()=>perform('accept').catch(()=>{})}>Accept connection</Button><Button size="sm" variant="outline" onClick={()=>setAction('decline')}>Decline connection</Button></>}
- {c.status==='ACTIVE'&&<Button size="sm" variant="outline" onClick={()=>setAction('pause')}>Pause collaboration</Button>}{c.canResume&&<Button size="sm" disabled={busy} onClick={()=>perform('resume').catch(()=>{})}>Resume collaboration</Button>}
- <Button size="sm" variant="outline" onClick={()=>setAction(c.isOwner?'change':'leave')}>{c.isOwner?'Change expert':'Unable to continue'}</Button>{c.isOwner&&<Button size="sm" variant="secondary" onClick={()=>setAction('close')}>Close connection</Button>}</>}</div></div>
+ {c.status==='ACTIVE'&&<ConnectionIconAction label="Pause collaboration" icon={Pause} disabled={busy} onClick={()=>setAction('pause')}/>}{c.canResume&&<ConnectionIconAction label="Resume collaboration" icon={Play} disabled={busy} onClick={()=>perform('resume').catch(()=>{})}/>}
+ <ConnectionIconAction label={c.isOwner?'Change expert':'Unable to continue'} icon={c.isOwner?UserRoundPen:LogOut} disabled={busy} onClick={()=>setAction(c.isOwner?'change':'leave')}/>{c.isOwner&&<ConnectionIconAction label="Close connection" icon={Unplug} danger disabled={busy} onClick={()=>setAction('close')}/>}</>}</div></div>
  <p className="mt-3 text-xs leading-5 opacity-70">{c.status==='PENDING'?'The expert can accept or decline this invitation. Chat opens after acceptance.':c.status==='ACTIVE'?'Use this connection for questions, feedback, and the next review round. Your expert remains the default for new versions.':c.status==='PAUSED'?`Formal reviews are paused. You can still chat. ${c.canResume?'You can resume when ready.':'The participant who paused can resume, or the client can change expert.'}`:'Previous versions and submitted feedback are preserved. This conversation is read-only.'}</p>
  {c.pauseReason&&<p className="mt-2 whitespace-pre-wrap text-sm">Pause note: {c.pauseReason}</p>}{c.expertUnavailable&&live.includes(c.status)&&<p role="status" className="mt-3 text-sm">This expert is no longer available. Use Change expert to continue safely.</p>}
  {c.endReason&&endText[c.endReason]&&<p className="mt-2 text-xs opacity-70">{endText[c.endReason]}</p>}

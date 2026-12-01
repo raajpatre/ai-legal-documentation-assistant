@@ -38,6 +38,7 @@ model User {
   reduceMotion         Boolean               @default(false) @map("reduce_motion")
   showNotificationBadge Boolean              @default(true) @map("show_notification_badge")
   passwordResetTokens PasswordResetToken[]
+  profilePhoto        ProfilePhoto?
   languageCode         String                @default("en") @map("language_code")
   createdAt            DateTime              @default(now()) @map("created_at") @db.Timestamptz(6)
   language             Language              @relation(fields: [languageCode], references: [languageCode], onDelete: Restrict)
@@ -802,4 +803,29 @@ model PasswordResetToken {
   @@index([userId,createdAt])
   @@index([deliveryStatus,nextAttemptAt])
   @@map("password_reset_tokens")
+}
+
+model ProfilePhoto {
+  userId    String   @id @map("user_id") @db.Uuid
+  url       String
+  publicId  String   @map("public_id")
+  cloudName String   @map("cloud_name")
+  updatedAt DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  user      User     @relation(fields: [userId], references: [userId], onDelete: Cascade)
+
+  @@unique([cloudName, publicId])
+  @@map("profile_photos")
+}
+
+model ProfilePhotoDeletion {
+  cleanupId    String   @id @default(dbgenerated("gen_random_uuid()")) @map("cleanup_id") @db.Uuid
+  publicId     String   @map("public_id")
+  cloudName    String   @map("cloud_name")
+  attempts     Int      @default(0)
+  nextAttemptAt DateTime @default(now()) @map("next_attempt_at") @db.Timestamptz(6)
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@unique([cloudName, publicId])
+  @@index([cloudName, nextAttemptAt])
+  @@map("profile_photo_deletions")
 }

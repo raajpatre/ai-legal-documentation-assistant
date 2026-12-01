@@ -21,6 +21,7 @@ test("PostgreSQL migration, historical integrity, concurrency and rollback", {
     await client.query(`CREATE SCHEMA "${schema}"`);
     await client.query(`SET search_path TO "${schema}"`);
     await client.query(await readFile(new URL("../../prisma/migrations/0_init/migration.sql", import.meta.url), "utf8"));
+    await client.query(await readFile(new URL("../../prisma/migrations/202612010020_profile_photos/migration.sql", import.meta.url), "utf8"));
     // Seed a pre-migration version to prove additive upgrade compatibility.
     await client.query(`
       INSERT INTO languages VALUES ('en', 'English');

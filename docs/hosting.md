@@ -5,6 +5,11 @@ frontend and Express API. Keeping them on the same HTTPS origin preserves secure
 cookie authentication and origin checks. Neon provides PostgreSQL; Groq provides
 AI inference. Vercel is not required for this architecture.
 
+Profile photos use Cloudinary. When enabling that feature, add the server-only
+`CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, and `CLOUDINARY_API_SECRET` values to
+Render and apply the photo migration as part of the release. See
+[profile photo setup](profile-photos.md) for local configuration and verification.
+
 Create the Render service from this repository's `main` branch, with Dockerfile
 `./Dockerfile`, context `.`, region Singapore, and the Free compute plan. No custom
 build or start command is needed. Render's Environment settings are the source of

@@ -31,6 +31,7 @@ test("PostgreSQL clause version backfill, immutability and draft authoring", {
     await client.query(`CREATE SCHEMA "${schema}"`);
     await client.query(`SET search_path TO "${schema}"`);
     await client.query(await readFile(new URL("../../prisma/migrations/0_init/migration.sql", import.meta.url), "utf8"));
+    await client.query(await readFile(new URL("../../prisma/migrations/202612010020_profile_photos/migration.sql", import.meta.url), "utf8"));
     await client.query(await readFile(new URL("../../prisma/migrations/202611170001_document_snapshots/migration.sql", import.meta.url), "utf8"));
     await client.query(`
       INSERT INTO languages VALUES ('en','English'), ('hi','Hindi'), ('kn','Kannada');

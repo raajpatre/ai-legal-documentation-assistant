@@ -1,14 +1,15 @@
+import {profilePhotoSelect,profilePhotoUrl} from './profilePhotoService.js';
 import { prisma } from '../lib/db.js';
 import { listReviewRequests } from './reviewWorkflowService.js';
 
 export const publicUserSelect = {
-  userId: true, fullName: true, email: true, languageCode: true, createdAt: true,
+  userId: true, fullName: true, email: true, languageCode: true, createdAt: true, profilePhoto:profilePhotoSelect,
   userRoles: { select: { role: { select: { roleName: true } } } },
 };
 export function dashboardUser(user) {
   const roles = user.userRoles.map(link => link.role.roleName);
   return { id: user.userId, fullName: user.fullName, email: user.email, languageCode: user.languageCode,
-    createdAt: user.createdAt, roles, role: ['ADMIN', 'EXPERT', 'CLIENT'].find(role => roles.includes(role)) || 'CLIENT' };
+    createdAt: user.createdAt, profilePhotoUrl:profilePhotoUrl(user,roles), roles, role: ['ADMIN', 'EXPERT', 'CLIENT'].find(role => roles.includes(role)) || 'CLIENT' };
 }
 
 export function dashboardAnalytics(users, students, documents, requests, range = '6m', now = new Date()) {
@@ -49,28 +50,28 @@ export async function getDashboard(user, { db = prisma, range = '6m' } = {}) {
   const admin = user.roles.includes('ADMIN');
   const [rawUsers, profiles, drafts, types, notifications, requests] = await Promise.all([
     db.user.findMany({ where: { deletedAt: null, ...(!admin ? { userId: user.id } : {}) }, select: publicUserSelect, orderBy: { createdAt: 'desc' } }),
-    db.studentProfile.findMany({ where: { user: { deletedAt: null, userRoles: { some: { role: { roleName: 'EXPERT' } } } }, ...(!admin ? user.roles.includes('EXPERT') ? { userId: user.id } : { OR: [{ userId: user.id }, { verificationStatus: 'VERIFIED' }] } : {}) }, include: { user: { select: { fullName: true, expert: true } } } }),
+    db.studentProfile.findMany({ where: { user: { deletedAt: null, userRoles: { some: { role: { roleName: 'EXPERT' } } } }, ...(!admin ? user.roles.includes('EXPERT') ? { userId: user.id } : { OR: [{ userId: user.id }, { verificationStatus: 'VERIFIED' }] } : {}) }, include: { user: { select: { fullName: true, expert: true, profilePhoto:profilePhotoSelect } } } }),
     db.draft.findMany({ where: admin ? {} : { userId: user.id }, select: { draftId: true, userId: true, status: true, createdAt: true, updatedAt: true, template: { select: { title: true, documentTypeId: true } } }, orderBy: { createdAt: 'desc' } }),
     db.documentType.findMany({ select: { documentTypeId: true, typeName: true } }),
     db.notification.findMany({ where: { userId: user.id }, orderBy: { createdAt: 'desc' }, take: 30 }),
-    admin ? db.reviewRequest.findMany({ include: { client: { select: { fullName: true } }, student: { select: { user: { select: { fullName: true, expert: true } } } }, review: true, documentVersion: { select: { versionNo: true } } }, orderBy: { requestedAt: 'desc' } }) : listReviewRequests(user, { db }),
+    admin ? db.reviewRequest.findMany({ include: { client: { select: { fullName: true, profilePhoto:profilePhotoSelect } }, student: { select: { user: { select: { fullName: true, expert: true, profilePhoto:profilePhotoSelect } } } }, review: true, documentVersion: { select: { versionNo: true } } }, orderBy: { requestedAt: 'desc' } }) : listReviewRequests(user, { db }),
   ]);
   const users = rawUsers.map(dashboardUser);
   const students = profiles.map(s => {
     const completed = requests.filter(r => (r.studentId === s.studentId) && r.status === 'completed' && r.review);
     const withDeadline = completed.filter(r => r.requestedCompletionAt);
-    return { id: s.studentId, userId: s.userId, name: s.user.fullName, university: s.university, universityId: s.university,
+    return { id: s.studentId, userId: s.userId, name: s.user.fullName, profilePhotoUrl:profilePhotoUrl(s.user), university: s.university, universityId: s.university,
       degree: s.degree, academicYear: s.academicYear, expertId:s.user.expert?.expertId, isAvailable:s.user.expert?.isAvailable??false, verificationStatus: (s.user.expert?.verificationStatus||'PENDING').toLowerCase(),
       expertise: s.expertise, expertiseIds: s.expertise, completedReviews: completed.length,
       rating: null, completionRate: withDeadline.length ? Math.round(withDeadline.filter(r => new Date(r.review.completedAt) <= new Date(r.requestedCompletionAt)).length / withDeadline.length * 100) : null };
   });
-  const clients = users.filter(u => u.roles.includes('CLIENT')).map(u => ({ id: u.id, userId: u.id, name: u.fullName, email: u.email }));
+  const clients = users.filter(u => u.roles.includes('CLIENT')).map(u => ({ id: u.id, userId: u.id, name: u.fullName, email: u.email,profilePhotoUrl:u.profilePhotoUrl }));
   const documents = drafts.map(d => ({ id: d.draftId, ownerClientId: d.userId, typeId: d.template.documentTypeId,
     title: d.template.title || types.find(t => t.documentTypeId === d.template.documentTypeId)?.typeName || 'Agreement',
     documentType: types.find(t => t.documentTypeId === d.template.documentTypeId)?.typeName || 'Agreement',
     clientName: users.find(u => u.id === d.userId)?.fullName || 'Deleted user', status: d.status.toLowerCase(), createdAt: d.createdAt, updatedAt: d.updatedAt }));
   const requestRows = admin ? requests.map(r => ({ id: r.requestId, clientId: r.clientId, studentId: r.studentId, reviewerId:r.studentId, documentId: r.draftId,
-    documentTitle: r.documentTitle, clientName: r.client.fullName, studentName: r.student?.user.fullName || 'Unassigned', expertName:r.student?.user.fullName||'Unassigned',
+    documentTitle: r.documentTitle, clientName: r.client.fullName, clientProfilePhotoUrl:profilePhotoUrl(r.client),expertProfilePhotoUrl:profilePhotoUrl(r.student?.user), studentName: r.student?.user.fullName || 'Unassigned', expertName:r.student?.user.fullName||'Unassigned',
     status: r.status, requestedAt: r.requestedAt, requestedCompletionAt: r.requestedCompletionAt, review: r.review,
     versionNo: r.documentVersion?.versionNo ?? null })) : requests;
   const universities = [...new Set(students.map(s => s.university))].map(name => ({ id: name, name }));

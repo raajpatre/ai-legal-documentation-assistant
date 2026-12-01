@@ -286,3 +286,55 @@ textarea {
   animation-iteration-count: 1 !important;
   transition-duration: 0.01ms !important;
 }
+
+/* Keep a fixed icon rail so expanding navigation never shifts the workspace. */
+@media (min-width: 48rem) {
+  .dashboard-sidebar {
+    width: 76px;
+  }
+
+  .dashboard-sidebar:is(:hover, :has(:focus-visible)) {
+    width: 258px;
+    box-shadow: 14px 0 32px -24px rgb(0 0 0 / 40%);
+  }
+
+  .dashboard-sidebar-brand,
+  .dashboard-sidebar-link {
+    gap: 0;
+    transition: gap 200ms ease, background-color 200ms ease, color 200ms ease;
+  }
+
+  .dashboard-sidebar-link {
+    padding-inline: 18px;
+  }
+
+  .dashboard-sidebar-label {
+    max-width: 0;
+    overflow: hidden;
+    white-space: nowrap;
+    opacity: 0;
+    transition: max-width 200ms ease, opacity 160ms ease;
+  }
+
+  .dashboard-sidebar-role {
+    opacity: 0;
+    transition: opacity 160ms ease;
+  }
+
+  .dashboard-sidebar:is(:hover, :has(:focus-visible)) .dashboard-sidebar-brand {
+    gap: 10px;
+  }
+
+  .dashboard-sidebar:is(:hover, :has(:focus-visible)) .dashboard-sidebar-link {
+    gap: 12px;
+  }
+
+  .dashboard-sidebar:is(:hover, :has(:focus-visible)) .dashboard-sidebar-label {
+    max-width: 190px;
+    opacity: 1;
+  }
+
+  .dashboard-sidebar:is(:hover, :has(:focus-visible)) .dashboard-sidebar-role {
+    opacity: 1;
+  }
+}

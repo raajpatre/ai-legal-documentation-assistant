@@ -15,6 +15,7 @@ export default function DashboardLayout() {
     if (authUser) {
       return {
         id: authUser.id,
+        profilePhotoUrl:authUser.profilePhotoUrl,
         fullName: authUser.fullName || authUser.email?.split('@')[0] || 'SaralDocs member',
         email: authUser.email || '',
         role: authUser.role || 'CLIENT',

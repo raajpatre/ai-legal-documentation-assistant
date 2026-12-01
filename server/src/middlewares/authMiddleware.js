@@ -1,3 +1,4 @@
+import {profilePhotoSelect,profilePhotoUrl} from '../services/profilePhotoService.js';
 import jwt from 'jsonwebtoken';
 import{prisma}from'../lib/db.js';
 export const AUTH_COOKIE_NAME='saraldocs_token';
@@ -11,9 +12,9 @@ export function createAuthMiddleware({db=prisma}={}){return async(req,res,next)=
   if(!token)return res.status(401).json({error:'Authentication required. Please sign in.'});
   const decoded=jwt.verify(token,jwtSecret(),{algorithms:['HS256']});
   if(decoded.purpose)return res.status(401).json({error:'Invalid session token.'});
-  const user=await db.user.findUnique({where:{userId:decoded.userId},include:{userRoles:{include:{role:true}}}});
+  const user=await db.user.findUnique({where:{userId:decoded.userId},include:{userRoles:{include:{role:true}},profilePhoto:profilePhotoSelect}});
   if(!user||user.deletedAt||(decoded.sv??0)!==(user.sessionVersion??0)||process.env.NODE_ENV==='production'&&!Number.isInteger(decoded.sv))return res.status(401).json({error:'This session is no longer valid. Please sign in.'});
-  req.user={id:user.userId,fullName:user.fullName,email:user.email,languageCode:user.languageCode,roles:user.userRoles.map(r=>r.role.roleName)};req.authMode=cookie?'cookie':'bearer';next();
+  req.user={id:user.userId,fullName:user.fullName,email:user.email,languageCode:user.languageCode,roles:user.userRoles.map(r=>r.role.roleName),profilePhotoUrl:profilePhotoUrl(user)};req.authMode=cookie?'cookie':'bearer';next();
  }catch(err){return res.status(401).json({error:err.name==='TokenExpiredError'?'Session expired. Please sign in again.':'Invalid token. Please sign in again.'});}
 };}
 export const requireAuth=createAuthMiddleware();

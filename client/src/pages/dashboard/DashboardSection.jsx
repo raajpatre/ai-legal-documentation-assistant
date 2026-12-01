@@ -1,3 +1,4 @@
+import ProfilePhotoSection from '../../components/profile/ProfilePhotoSection';
 import AdminOperations from '../admin/AdminOperations';
 import {documentWorkflowPath} from '../../utils/documentWorkflow';
 import { useEffect, useMemo, useState } from 'react';
@@ -442,6 +443,8 @@ function ProfileEditor({ role, person, user, expert, data, reload }) {
   }
 
   return (
+    <>
+    <ProfilePhotoSection />
     <SectionCard title={expertView ? 'Profile and expertise' : undefined}>
       <form onSubmit={submit} className="grid gap-4 p-4 sm:grid-cols-2 sm:p-5">
         <label className="text-[10px] font-semibold text-[#657064] dark:text-[#b4bdb2]">Full name<input value={name} onChange={(event) => setName(event.target.value)} required className="form-control mt-1.5 text-[11px]" /></label>
@@ -468,6 +471,7 @@ function ProfileEditor({ role, person, user, expert, data, reload }) {
         {expertView && <div className="flex items-center gap-2 text-[9px] text-[#879084] sm:col-span-2"><ShieldCheck size={13} />Verification status remains controlled by the platform and cannot be changed here.</div>}
       </form>
     </SectionCard>
+    </>
   );
 }
 

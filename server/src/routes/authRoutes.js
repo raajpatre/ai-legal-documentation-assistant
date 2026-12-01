@@ -1,3 +1,4 @@
+import {profilePhotoSelect,profilePhotoUrl} from '../services/profilePhotoService.js';
 import{requestPasswordReset,consumePasswordReset}from'../services/passwordRecoveryService.js';
 import {log} from '../observability/logger.js';
 import { tokenResponse,createAuthMiddleware } from '../middlewares/authMiddleware.js';
@@ -89,6 +90,7 @@ export function createAuthRouter({db=prisma,authenticate=createAuthMiddleware({d
           email: user.email,
           preferredLanguage: user.languageCode,
           roles: ["CLIENT"],
+          profilePhotoUrl: null,
         },
       });
     } catch (err) {
@@ -110,6 +112,7 @@ export function createAuthRouter({db=prisma,authenticate=createAuthMiddleware({d
       const user = await db.user.findUnique({
         where: { email },
         include: {
+          profilePhoto: profilePhotoSelect,
           userRoles: {
             include: { role: true },
           },
@@ -137,6 +140,7 @@ export function createAuthRouter({db=prisma,authenticate=createAuthMiddleware({d
           email: user.email,
           preferredLanguage: user.languageCode,
           roles: user.userRoles.map((ur) => ur.role.roleName),
+          profilePhotoUrl: profilePhotoUrl(user),
         },
       });
     } catch (err) {
@@ -154,6 +158,7 @@ export function createAuthRouter({db=prisma,authenticate=createAuthMiddleware({d
         email: req.user.email,
         preferredLanguage: req.user.languageCode,
         roles: req.user.roles,
+        profilePhotoUrl: req.user.profilePhotoUrl || null,
       },
     });
   });
@@ -168,6 +173,7 @@ export function createAuthRouter({db=prisma,authenticate=createAuthMiddleware({d
     try {
       const updated = await db.user.update({
         where: { userId: req.user.id },
+        include: { profilePhoto: profilePhotoSelect },
         data: {
           ...(parse.data.fullName ? { fullName: parse.data.fullName } : {}),
           ...(parse.data.languageCode ? { languageCode: parse.data.languageCode } : {}),
@@ -181,6 +187,7 @@ export function createAuthRouter({db=prisma,authenticate=createAuthMiddleware({d
           email: updated.email,
           preferredLanguage: updated.languageCode,
           roles: req.user.roles,
+          profilePhotoUrl: profilePhotoUrl(updated,req.user.roles),
         },
       });
     } catch (err) {

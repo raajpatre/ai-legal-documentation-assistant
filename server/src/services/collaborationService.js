@@ -1,10 +1,11 @@
+import {profilePhotoSelect,profilePhotoUrl} from './profilePhotoService.js';
 import {z} from 'zod';
 import {prisma} from '../lib/db.js';
 import {serializable} from './draftStateService.js';
 import {notify} from './notificationService.js';
 const live=['PENDING','ACTIVE','PAUSED'];
 export const collaborationFail=(message,status=409,code='collaboration_conflict')=>{throw Object.assign(new Error(message),{status,code});};
-export const collaborationInclude={expert:{include:{user:{include:{userRoles:{include:{role:true}},studentProfile:true}}}},consultation:{select:{consultationId:true}}};
+export const collaborationInclude={expert:{include:{user:{include:{userRoles:{include:{role:true}},studentProfile:true,profilePhoto:profilePhotoSelect}}}},consultation:{select:{consultationId:true}}};
 export function expertEligible(expert){return !!expert&&!expert.user.deletedAt&&expert.verificationStatus==='VERIFIED'&&expert.user.userRoles.some(row=>row.role.roleName==='EXPERT')&&!!expert.user.studentProfile;}
 export async function currentCollaboration(tx,draftId){return tx.documentCollaboration.findFirst({where:{draftId,status:{in:live}},include:collaborationInclude});}
 async function latestCollaboration(tx,draftId){return await currentCollaboration(tx,draftId)||tx.documentCollaboration.findFirst({where:{draftId,OR:[{endReason:null},{endReason:{not:'HISTORICAL'}}]},include:collaborationInclude,orderBy:[{updatedAt:'desc'},{sequenceNo:'desc'}]});}
@@ -13,7 +14,7 @@ async function audit(tx,actorId,action,id){await tx.auditLog.create({data:{userI
 export function collaborationCanRead(collaboration,user){return collaboration.clientId===user.id||live.includes(collaboration.status)&&expertEligible(collaboration.expert)&&collaboration.expert.userId===user.id;}
 export function collaborationCanChat(collaboration,user){return ['ACTIVE','PAUSED'].includes(collaboration.status)&&expertEligible(collaboration.expert)&&(collaboration.clientId===user.id||collaboration.expert.userId===user.id);}
 export function publicCollaboration(row,user){if(!row)return null;const owner=row.clientId===user.id,usable=expertEligible(row.expert);
- return {id:row.collaborationId,draftId:row.draftId,clientId:row.clientId,expertId:row.expertId,reviewerId:row.expert.user.studentProfile?.studentId,expertName:row.expertName,status:row.status,revision:row.revision,sequenceNo:row.sequenceNo,createdAt:row.createdAt,endedAt:row.endedAt,endReason:row.endReason,pauseReason:row.pauseReason,pausedByUserId:row.pausedByUserId,expertUnavailable:!usable,isOwner:owner,chatId:row.consultation?.consultationId,canChat:collaborationCanChat(row,user),canManage:owner||live.includes(row.status)&&row.expert.userId===user.id,canResume:row.status==='PAUSED'&&row.pausedByUserId===user.id,handoverNote:owner?row.handoverNote:null,handoverSummary:row.handoverSummary,handoverFeedback:row.handoverFeedback||[],canReview:row.status==='ACTIVE'&&usable};
+ return {id:row.collaborationId,draftId:row.draftId,clientId:row.clientId,expertId:row.expertId,reviewerId:row.expert.user.studentProfile?.studentId,expertName:row.expertName,expertProfilePhotoUrl:profilePhotoUrl(row.expert.user),status:row.status,revision:row.revision,sequenceNo:row.sequenceNo,createdAt:row.createdAt,endedAt:row.endedAt,endReason:row.endReason,pauseReason:row.pauseReason,pausedByUserId:row.pausedByUserId,expertUnavailable:!usable,isOwner:owner,chatId:row.consultation?.consultationId,canChat:collaborationCanChat(row,user),canManage:owner||live.includes(row.status)&&row.expert.userId===user.id,canResume:row.status==='PAUSED'&&row.pausedByUserId===user.id,handoverNote:owner?row.handoverNote:null,handoverSummary:row.handoverSummary,handoverFeedback:row.handoverFeedback||[],canReview:row.status==='ACTIVE'&&usable};
 }
 export async function getDocumentCollaboration(draftId,user,{db=prisma}={}){
  const draft=await db.draft.findUnique({where:{draftId},select:{userId:true}});if(!draft)collaborationFail('Document not found.',404);
@@ -24,7 +25,7 @@ export async function getDocumentCollaboration(draftId,user,{db=prisma}={}){
 export async function createCollaboration(tx,draft,expertId,actor,{shareFeedback=false,handoverSummary='',auditActorId=actor.id}={}) {
  if(draft.userId!==actor.id)collaborationFail('Only the document owner can choose an expert.',403);
  if(await currentCollaboration(tx,draft.draftId))collaborationFail('This document already has an expert. Use Change expert to end the current connection first.');
- const expert=await tx.expert.findUnique({where:{expertId},include:{user:{include:{userRoles:{include:{role:true}},studentProfile:true}}}});
+ const expert=await tx.expert.findUnique({where:{expertId},include:{user:{include:{userRoles:{include:{role:true}},studentProfile:true,profilePhoto:profilePhotoSelect}}}});
  if(!expertEligible(expert)||!expert.isAvailable||expert.userId===actor.id)collaborationFail('Choose an available verified expert other than yourself.',400,'invalid_expert');
  const last=await latestCollaboration(tx,draft.draftId),max=await tx.documentCollaboration.aggregate({where:{draftId:draft.draftId},_max:{sequenceNo:true}});
  let feedback=[];

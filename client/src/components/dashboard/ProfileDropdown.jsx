@@ -1,3 +1,4 @@
+import Avatar from '../Avatar';
 import { useEffect, useRef, useState } from 'react';
 import { useAuth } from '../../auth/AuthContext';
 import { useNavigate } from 'react-router-dom';
@@ -16,7 +17,7 @@ export default function ProfileDropdown({ role, person }) {
   return (
     <div ref={container} className="relative">
       <button ref={trigger} type="button" onClick={() => setOpen((value) => !value)} aria-expanded={open} aria-label="Open profile menu" className="flex items-center gap-2 rounded-full p-1 pr-2 hover:bg-[#eff2ec] dark:hover:bg-[#29332a]">
-        <span className="flex h-8 w-8 items-center justify-center rounded-full bg-[#e6eee5] text-[10px] font-semibold text-[#45674c] dark:bg-[#2b3a2d] dark:text-[#c0d3bd]">{person.fullName.split(' ').map((part) => part[0]).slice(0, 2).join('')}</span>
+        <Avatar name={person.fullName} src={person.profilePhotoUrl} className="h-8 w-8 text-[10px]" />
         <span className="hidden max-w-28 truncate text-left text-[10px] font-semibold text-[#536052] sm:block dark:text-[#d4dbd2]">{person.fullName}</span>
         <ChevronDown size={13} className="text-[#879084]" />
       </button>

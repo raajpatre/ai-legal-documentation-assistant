@@ -3,6 +3,8 @@ import express from "express";
 import cors from "cors";
 import helmet from "helmet";
 import cookieParser from "cookie-parser";
+import {createProfilePhotoRouter} from "./routes/profilePhotoRoutes.js";
+import {startProfilePhotoCleanup} from "./services/profilePhotoService.js";
 import rateLimit from "express-rate-limit";
 import path from "path";
 import fs from "fs";
@@ -34,7 +36,7 @@ app.set('trust proxy',Number(process.env.TRUST_PROXY_HOPS||0));
 app.use(observeHttp);
 
 // Security and CORS
-app.use(helmet({ crossOriginResourcePolicy: false }));
+app.use(helmet({ crossOriginResourcePolicy: false, contentSecurityPolicy:{directives:{imgSrc:["'self'","data:","blob:","https://res.cloudinary.com"]}} }));
 
 app.use(cors({origin:corsOrigin(),credentials:true}));
 
@@ -49,8 +51,9 @@ const globalApiLimiter = rateLimit({
 app.use("/api", globalApiLimiter);
 
 app.use(cookieParser());
-app.use(express.json({limit:'128kb'}));
 app.use('/api',requestSecurity());
+app.use('/api/me/photo',createProfilePhotoRouter());
+app.use(express.json({limit:'128kb'}));
 app.get('/api/metrics',requireAuth,requireRole('ADMIN'),(_req,res)=>res.json(metricsSnapshot()));
 
 // API Routers
@@ -99,4 +102,5 @@ const server=app.listen(PORT, () => {
   log('info','server_started',{port:Number(PORT)});
 });
 
-for(const signal of ['SIGTERM','SIGINT'])process.once(signal,()=>{server.close(async()=>{await prisma.$disconnect();process.exit(0);});setTimeout(()=>process.exit(1),10000).unref();});
+const stopPhotoCleanup=startProfilePhotoCleanup();
+for(const signal of ['SIGTERM','SIGINT'])process.once(signal,()=>{server.close(async()=>{await stopPhotoCleanup();await prisma.$disconnect();process.exit(0);});setTimeout(()=>process.exit(1),10000).unref();});

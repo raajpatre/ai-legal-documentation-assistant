@@ -45,6 +45,7 @@ export async function changeUserRole(actorId, targetId, body, { db = prisma } = 
     if (existing?.role.roleName === 'EXPERT') await tx.expert.updateMany({where:{userId:targetId},data:{isAvailable:false}});
     await tx.userRole.deleteMany({ where: { userId: targetId } });
     await tx.userRole.create({ data: { userId: targetId, roleId: role.roleId } });
+    if (input.role === 'ADMIN') await tx.profilePhoto.deleteMany({where:{userId:targetId}});
     // Replace access atomically and revoke every session for the former role.
     await tx.user.update({ where: { userId: targetId }, data: { sessionVersion: { increment: 1 } } });
     await tx.auditLog.create({ data: { userId: actorId, action: `USER_ROLE_CHANGED_${input.role}`, entityType: 'User', entityId: targetId } });
@@ -73,6 +74,7 @@ export async function deleteUserAccount(actorId, targetId, body, { db = prisma }
     await tx.passwordResetToken.deleteMany({ where: { userId: targetId } });
     await tx.notification.deleteMany({ where: { userId: targetId } });
     await tx.userRole.deleteMany({ where: { userId: targetId } });
+    await tx.profilePhoto.deleteMany({where:{userId:targetId}});
     await tx.user.update({ where: { userId: targetId }, data: { deletedAt: new Date(), fullName: 'Deleted user', email: `deleted-${targetId}@accounts.invalid`, passwordHash: 'DELETED', sessionVersion: { increment: 1 } } });
     await tx.auditLog.create({ data: { userId: actorId, action: 'USER_ACCOUNT_DELETED', entityType: 'User', entityId: targetId } });
     return { id: targetId, deleted: true, retainedHistory: true };

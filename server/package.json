@@ -49,5 +49,11 @@
   "devDependencies": {
     "prisma": "^7.10.1",
     "supertest": "^7.3.2"
+  },
+  "overrides": {
+    "@prisma/config": {
+      "effect": "3.22.1"
+    },
+    "cross-spawn": "7.1.0"
   }
 }

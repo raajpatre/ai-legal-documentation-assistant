@@ -18,6 +18,7 @@
     "ai:check": "node src/scripts/checkGroq.js",
     "ai:eval:gate": "node src/ai/evaluation/gate.js",
     "ops:verify-restore": "node src/scripts/verifyRestore.js",
+    "ops:repair-snapshot-timestamps": "node src/scripts/repairSnapshotTimestamps.js",
     "ops:release-check": "node src/scripts/releaseCheck.js",
     "worker:mail": "node src/scripts/resetMailWorker.js",
     "ops:verify-mail": "node src/scripts/verifyMail.js",
